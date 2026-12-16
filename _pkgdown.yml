@@ -1,0 +1,40 @@
+url: https://ipea.github.io/pseudoids/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, reference]
+    right: [search]
+  components:
+    intro:
+      text: Getting started
+      href: articles/pseudoids.html
+    reference:
+      text: Reference
+      href: reference/index.html
+
+reference:
+- title: Apply actions
+  desc: >
+    Build the action table (what to do with each column) and apply it at once to
+    a DuckDB table.
+  contents:
+  - apply_actions
+  - action_table
+  - normalization_report
+
+- title: Rules and options
+  desc: Normalization before hashing, hash size, collision risk and options.
+  contents:
+  - package_options
+  - normalization
+  - hash_format
+
+- title: Vault
+  desc: Keep and fetch the HMAC key in a shared HashiCorp Vault.
+  contents:
+  - vault_set_token
+  - vault_create_key
+  - vault_get_key

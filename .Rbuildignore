@@ -1,0 +1,12 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^docs$
+^\.claude$
+^.*\.Rcheck$
+^CLAUDE\.md$
+^TODO\.md$
+^_pkgdown\.yml$
+^ci$
+^cran-comments\.md$
+^\.github$

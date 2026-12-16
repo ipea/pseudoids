@@ -1,0 +1,40 @@
+# roxygen2-generated - regenerate with devtools::document() (they are really needed to be tracked)
+# /NAMESPACE
+# /man/
+
+# R package build/check artifacts
+/*.Rcheck/
+/*.tar.gz
+
+# pkgdown site output - built by CI (see .github/workflows/pkgdown.yaml), not committed
+/docs/
+/public/
+
+# RStudio project-local state
+.Rproj.user/
+*.Rproj
+
+# session/history
+.Rhistory
+.RData
+.Ruserdata
+
+# renv local library (keep renv.lock if you add one)
+renv/library/
+renv/local/
+renv/python/
+renv/staging/
+
+# environment/secrets
+.Renviron
+.env
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# editor
+.vscode/
+
+# local notes for Claude Code, never published
+CLAUDE.md

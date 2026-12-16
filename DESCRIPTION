@@ -1,0 +1,37 @@
+Package: pseudoids
+Type: Package
+Title: Keyed Pseudonymization of IDs in Large Tables with 'DuckDB'
+Version: 0.1.0
+Authors@R: c(
+    person("Thiago", "do Rego Sousa", role = c("aut", "cre"),
+        email = "thiagodoregosousa@gmail.com"),
+    person("Ipea - Institute for Applied Economic Research", role = c("cph", "fnd")))
+Description: Pseudonymizes large tables lazily inside 'DuckDB', such as
+    'Parquet' or CSV (comma-separated values) files, driven by a table that
+    says what to do with each column: keyed hash, removal, or reduction of
+    dates to month or year. Identifiers are normalized before hashing, so
+    equal values
+    give equal hashes and the outputs can still be joined across tables:
+    names, dates and the Brazilian identifiers of persons (CPF, 'Cadastro
+    de Pessoas Fisicas'), companies (CNPJ, 'Cadastro Nacional da Pessoa
+    Juridica'), employers (CEI, 'Cadastro Especifico do Instituto Nacional
+    do Seguro Social', the National Social Security Institute) and social
+    security (NIS, 'Numero de Identificacao Social'). Values that cannot be
+    normalized are counted in a report. The hash is a truncated keyed-hash
+    message authentication code (HMAC) based on the 256-bit Secure Hash
+    Algorithm (SHA-256), as in Krawczyk, Bellare and Canetti (1997)
+    <doi:10.17487/RFC2104>, composed from core 'DuckDB' functions, with the
+    key kept out of the query text. The key can be stored in 'HashiCorp
+    Vault'. This is pseudonymization, not anonymization.
+License: MIT + file LICENSE
+URL: https://ipea.github.io/pseudoids/, https://github.com/ipea/pseudoids
+BugReports: https://github.com/ipea/pseudoids/issues
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: DBI, dplyr, dbplyr, rlang, tidyselect, stats, utils, openssl
+Suggests: duckdb (>= 1.1.0), vaultr, digest, bit64, testthat (>= 3.0.0), withr,
+    knitr, rmarkdown
+VignetteBuilder: knitr
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.0
+Config/testthat/edition: 3

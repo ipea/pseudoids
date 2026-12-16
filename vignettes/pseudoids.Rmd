@@ -1,0 +1,157 @@
+---
+title: "Getting started"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+has_duckdb <- requireNamespace("duckdb", quietly = TRUE)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = has_duckdb)
+```
+
+`pseudoids` pseudonymizes large tables **inside DuckDB**. An action table
+says what to do with each column (keyed **hash**, **removal**, **reduction of
+dates** to month or year) and `apply_actions()` applies all of it in one lazy
+query, without loading the data into R.
+
+A keyed hash can also be written as a single line of SQL. The package takes care
+of what that line leaves to you:
+
+* identifiers are put in one canonical form before hashing, so the same person
+  or company gets the same hash in every table and the tables can be joined;
+* invalid values become `NULL`, and a report counts them;
+* the key stays out of the SQL text;
+* no DuckDB extension is needed, and the hash rules are fixed by test vectors.
+
+> This is **pseudonymization**, not anonymization. The space of identifiers such
+> as the Brazilian CPF is small and can be enumerated, so the only defense is to
+> keep the key secret.
+
+## Example data
+
+The package works on a lazy DuckDB table. Here we write a small table with
+invented values. In real use the table comes from a file, for example
+`tbl(con, sql("SELECT * FROM read_parquet('file.parquet')"))`.
+
+```{r setup, message = FALSE}
+library(DBI)
+library(dplyr)
+library(pseudoids)
+
+con <- dbConnect(duckdb::duckdb(config = list(threads = "2")))
+dbWriteTable(con, "people", data.frame(
+  cpf        = c("123.456.789-09", "98765432100", "111.111.111-11"),
+  nis        = c("10023456789", "10098765432", "10011122233"),
+  name       = c("  José d'Ávila-Silva", "JOANA SOUZA", "Ana Pereira"),
+  birth_date = c("03/12/1987", "1990-05", "15/01/2001"),
+  hire_date  = as.Date(c("2015-03-01", "2020-11-30", "2018-07-15")),
+  state      = c("SP", "RJ", "PE"),
+  amount     = c(600, 600, 150)
+))
+people <- tbl(con, "people")
+```
+
+A real key is random, `openssl::rand_bytes(32)`, and is kept in a vault. Here it
+is a fixed value, so that the output of this page does not change:
+
+```{r}
+key <- as.raw(1:32)   # never do this with real data
+```
+
+## The action table
+
+Build the action table with the `action_*()` functions and print it to check it
+before running anything:
+
+```{r}
+acts <- actions(
+  action_hash("cpf", type = "cpf"),
+  action_hash("nis", type = "nis"),
+  action_hash("name", type = "name"),
+  action_remove_day("birth_date", format = "%d/%m/%Y"),
+  action_remove_day_month("hire_date"),
+  action_remove("amount")
+)
+acts
+```
+
+* `hash` applies HMAC-SHA256 with the key. `type` normalizes the value first:
+  `cpf`, `cnpj`, `cnpj_base`, `cei`, `nis`, `name`, `org_name` or `date`, see
+  `?normalization`. Without `type` the value is hashed exactly as stored.
+* `remove` drops the column, `remove_day` reduces a date to `"YYYY-MM"` and
+  `remove_day_month` to `"YYYY"`.
+* Dates stored as text or numbers **require** a `format`. The package never
+  guesses whether `05/03/2024` is in March or in May. `DATE` columns need no
+  format.
+* A column that is not listed, such as `state`, is left as it is.
+
+A plain data.frame with the columns `column` and `action`, plus `type` and
+`format` for the rows that need them, is also accepted.
+
+## Applying the actions
+
+```{r}
+old <- options(pseudoids.output = "hex")   # readable on this page
+people |> apply_actions(acts, key = key) |> collect()
+```
+
+The repeated-digit CPF `111.111.111-11` is a common placeholder, and the birth
+date `1990-05` does not match the format: both became `NA`. The report takes the
+same action table and counts such values:
+
+```{r}
+normalization_report(people, acts)
+```
+
+The result of `apply_actions()` is a lazy table: for a large file, write it with
+DuckDB's `COPY`, so that the data never go through R's memory.
+
+## Hash format, row order and original columns
+
+* The hash is a 16-byte `BLOB`. Use `options(pseudoids.output = "hex")`
+  for text, for example to write a CSV. See `?hash_format` for the collision risk.
+* `shuffle = TRUE` puts the rows in random order. It sorts the whole table, so it
+  is off by default.
+* `keep_original = TRUE` keeps the clear column and adds the hash as a new one,
+  such as `cpf_hmac`. Remove the clear column before sharing.
+
+## Keeping the key in HashiCorp Vault
+
+Two people with different keys get different hashes, so a team needs one shared
+key. The package can keep it in HashiCorp Vault, using the 'vaultr' package. The
+code below needs a Vault server and does not run on this page. The settings of
+your team go in `.Rprofile`:
+
+```{r, eval = FALSE}
+options(
+  pseudoids.vault_addr  = "https://vault.example.org",
+  pseudoids.vault_mount = "secret",
+  pseudoids.vault_path  = "my-team/keys"
+)
+```
+
+Copy your token from the website of your Vault, run the function below and paste
+it. It is set for the current session, and no file is written:
+
+```{r, eval = FALSE}
+vault_set_token()
+```
+
+To keep it for the next sessions, use `vault_set_token(renviron = "~/.Renviron")`,
+which asks before writing. In a script, set the `VAULT_TOKEN` environment variable.
+
+An administrator creates the key once, and an existing key is never overwritten.
+Everyone else only needs permission to read:
+
+```{r, eval = FALSE}
+vault_create_key("v1")                                          # administrator, once
+people |> apply_actions(acts, key = vault_get_key("v1"))        # users
+```
+
+```{r, include = FALSE}
+options(old)
+dbDisconnect(con, shutdown = TRUE)
+```
