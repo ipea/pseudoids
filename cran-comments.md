@@ -1,14 +1,19 @@
 ## Test environments
 
-* Windows Server 2022, R 4.6.1: `R CMD check --as-cran --run-donttest` with the
+* Windows Server 2022, R 4.6.0: `R CMD check --as-cran --run-donttest` with the
   PDF manual, and again with `_R_CHECK_DEPENDS_ONLY_=true` (no Suggests)
-* TODO before submitting: win-builder (R-devel)
+* win-builder: R-release (4.6.2) and R-devel (2026-12-21 r91136)
+* GitHub Actions: Ubuntu, Windows and macOS, R release
 
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
 
 * New submission.
+* The spelling NOTE lists acronyms and names that are spelled out in the
+  Description: CPF, CNPJ, CEI and NIS (Brazilian identifiers, with their
+  Portuguese names), HMAC and SHA, and the authors of RFC 2104 (Krawczyk,
+  Bellare, Canetti).
 
 ## Notes for the reviewer
 
