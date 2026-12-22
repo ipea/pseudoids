@@ -32,30 +32,40 @@ library(DBI)
 library(dplyr)
 library(pseudoids)
 
-con <- dbConnect(duckdb::duckdb())
-dbWriteTable(con, "people", data.frame(
+# input data
+pop <- data.frame(
   cpf        = c("123.456.789-09", "98765432100"),
   name       = c("Maria da Silva", "Joana Souza"),
-  birth_date = c("03/12/1987", "21/05/1990")
-))
+  birth_date = c("03/12/1987", "21/05/1990"),
+  sex        = c("female", "female")
+)
 
-key <- openssl::rand_bytes(32)  # in real use: vault_get_key("v1")
+# create a DuckDB connection (an in-memory database)
+con <- dbConnect(duckdb::duckdb())
 
+# write the input data to DuckDB
+dbWriteTable(con, "people", pop)
+
+# say what to do with each column
 acts <- actions(
   action_hash("cpf", type = "cpf"),
   action_remove("name"),
   action_remove_day("birth_date", format = "%d/%m/%Y")
 )
-acts   # check the table
 
-normalization_report(tbl(con, "people"), acts)   # values that would be lost
+# key to generate the hash
+key <- openssl::rand_bytes(32)  # in real use: vault_get_key("v1")
 
-tbl(con, "people") |> apply_actions(acts, key = key) |> collect()
+# apply the actions
+tbl(con, "people") |>
+  apply_actions(acts, key = key) |>
+  collect()   # for large tables, write to parquet instead: see vignette("pseudoids")
 ```
 
 The hash is a 16-byte `BLOB` (use `options(pseudoids.output = "hex")` for
 text). Dates stored as text require a `format`: the package never guesses the
-order of day and month. `action_remove_day_month()` reduces a date to the year.
+order of day and month. Columns not listed in the action table (`sex`) are left
+as they are.
 
 ## `TIMESTAMPTZ` columns
 
@@ -66,5 +76,5 @@ connecting.
 
 ## More
 
-`vignette("pseudoids")` goes through the action table, the normalization
-rules and the Vault settings. See also `?normalization` and `?hash_format`.
+`vignette("pseudoids")` goes through the action table, the report of invalid
+values, saving to parquet, the normalization rules and the Vault settings. See also `?normalization` and `?hash_format`.

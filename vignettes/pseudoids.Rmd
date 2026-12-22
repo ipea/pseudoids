@@ -30,11 +30,19 @@ of what that line leaves to you:
 > as the Brazilian CPF is small and can be enumerated, so the only defense is to
 > keep the key secret.
 
+## Before you start
+
+* `dbConnect(duckdb::duckdb())` makes an in-memory DuckDB database. Nothing is
+  written to disk.
+* `tbl(con, "people")` is a lazy table: no data is read until you `collect()` it
+  or write it.
+* To work from a file, use
+  `tbl(con, sql("SELECT * FROM read_parquet('file.parquet')"))`.
+* Use the **same key** for every table you want to join later.
+
 ## Example data
 
-The package works on a lazy DuckDB table. Here we write a small table with
-invented values. In real use the table comes from a file, for example
-`tbl(con, sql("SELECT * FROM read_parquet('file.parquet')"))`.
+Here we write a small table with invented values.
 
 ```{r setup, message = FALSE}
 library(DBI)
@@ -98,6 +106,8 @@ old <- options(pseudoids.output = "hex")   # readable on this page
 people |> apply_actions(acts, key = key) |> collect()
 ```
 
+## What was lost: the normalization report
+
 The repeated-digit CPF `111.111.111-11` is a common placeholder, and the birth
 date `1990-05` does not match the format: both became `NA`. The report takes the
 same action table and counts such values:
@@ -106,8 +116,25 @@ same action table and counts such values:
 normalization_report(people, acts)
 ```
 
-The result of `apply_actions()` is a lazy table: for a large file, write it with
-DuckDB's `COPY`, so that the data never go through R's memory.
+## Saving the result
+
+For a large table, do not `collect()`. Keep the result inside DuckDB and write
+it to a file:
+
+```{r}
+out <- tempfile(fileext = ".parquet")   # use your own path, e.g. "people_pseudo.parquet"
+
+people |>
+  apply_actions(acts, key = key) |>
+  compute(name = "people_pseudo")       # runs the query inside DuckDB
+
+dbExecute(con, sprintf("COPY people_pseudo TO '%s' (FORMAT parquet)", out))
+```
+
+For CSV, use `(FORMAT csv, HEADER)` and set `options(pseudoids.output = "hex")`
+first, so the hash is text. Run both steps on the same connection: the key lives
+in that session and is never written into the query. DuckDB spills to disk if the
+table is larger than memory.
 
 ## Hash format, row order and original columns
 
@@ -153,5 +180,6 @@ people |> apply_actions(acts, key = vault_get_key("v1"))        # users
 
 ```{r, include = FALSE}
 options(old)
+unlink(out)
 dbDisconnect(con, shutdown = TRUE)
 ```
